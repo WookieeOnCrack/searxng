@@ -1,13 +1,15 @@
 {
   "build": {
     "args": {
-      "DEBIAN_CODENAME": "bookworm"
+      "DEBIAN_CODENAME": "trixie"
     },
     "dockerfile": "Dockerfile"
   },
   "features": {
     "ghcr.io/devcontainers/features/github-cli": {},
-    "ghcr.io/devcontainers/features/docker-in-docker": {}
+    "ghcr.io/devcontainers/features/docker-in-docker:4.1.3": {
+      "moby": false
+    }
   },
   "containerEnv": {
     "UV_PROJECT_ENVIRONMENT": "${containerWorkspaceFolder}/local/py3",

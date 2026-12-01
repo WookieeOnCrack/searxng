@@ -1,8 +1,8 @@
-ARG DEBIAN_CODENAME="bookworm"
+ARG DEBIAN_CODENAME="trixie"
 
 FROM mcr.microsoft.com/devcontainers/base:$DEBIAN_CODENAME
 
-ARG DEBIAN_CODENAME="bookworm"
+ARG DEBIAN_CODENAME="trixie"
 
 RUN cat <<EOF > /etc/apt/sources.list.d/debian.sources
 Types: deb
@@ -27,3 +27,8 @@ ENV UV_COMPILE_BYTECODE=1 \
     UV_PROJECT_ENVIRONMENT=/workspaces/searxng/local/py3
 
 RUN mkdir -p /home/vscode/.cache/uv && chown -R vscode:vscode /home/vscode/.cache/uv
+
+WORKDIR /workspaces/searxng
+
+RUN uv python install 3.14
+RUN uv venv --clear --python 3.14 /workspaces/searxng/local/py3
