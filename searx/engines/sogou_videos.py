@@ -1,10 +1,17 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Sogou-Videos: A search engine for retrieving videos from Sogou."""
 
-from urllib.parse import urlencode
+import contextlib
+import typing as t
 from datetime import datetime, timedelta
+from urllib.parse import urlencode
 
 from searx.exceptions import SearxEngineAPIException
+from searx.result_types import EngineResults, Video
+
+if t.TYPE_CHECKING:
+    from searx.extended_types import SXNG_Response
+    from searx.search.processors import OnlineParams
 
 about = {
     "website": "https://v.sogou.com/",
@@ -22,60 +29,52 @@ results_per_page = 10
 base_url = "https://v.sogou.com"
 
 
-def request(query, params):
+def request(query: str, params: "OnlineParams") -> None:
     query_params = {
         "page": params["pageno"],
         "pagesize": 10,
         "query": query,
     }
-
     params["url"] = f"{base_url}/api/video/shortVideoV2?{urlencode(query_params)}"
-    return params
 
 
-def response(resp):
+def response(resp: "SXNG_Response") -> EngineResults:
     try:
-        data = resp.json()
+        data: dict[str, t.Any | dict[str, t.Any]] = resp.json()
     except Exception as e:
         raise SearxEngineAPIException(f"Invalid response: {e}") from e
-    results = []
 
-    if not data.get("data", {}).get("list"):
-        raise SearxEngineAPIException("Invalid response")
+    results = EngineResults()
 
-    for entry in data["data"]["list"]:
+    for entry in data.get("data", {}).get("list", []):
+        entry: dict[str, str]
         if not entry.get("titleEsc") or not entry.get("url"):
             continue
 
-        video_url = entry.get("url")
+        video_url = entry.get("url", "")
         if video_url.startswith("/vc/np"):
             video_url = f"{base_url}{video_url}"
 
-        published_date = None
-        if entry.get("date") and entry.get("duration"):
-            try:
-                published_date = datetime.fromisoformat(entry['date'])
-            except (ValueError, TypeError):
-                published_date = None
+        published_date: datetime | None = None
+        if entry.get("date"):
+            with contextlib.suppress(ValueError, TypeError):
+                published_date = datetime.fromisoformat(entry["date"])
 
-        length = None
-        if entry.get("date") and entry.get("duration"):
-            try:
-                timediff = datetime.strptime(entry['duration'], "%M:%S")
+        length: timedelta | None = None
+        if entry.get("duration"):
+            with contextlib.suppress(ValueError, TypeError):
+                timediff = datetime.strptime(entry["duration"], "%M:%S")
                 length = timedelta(minutes=timediff.minute, seconds=timediff.second)
-            except (ValueError, TypeError):
-                length = None
 
-        results.append(
-            {
-                'url': video_url,
-                'title': entry["titleEsc"],
-                'content': entry['site'],
-                'length': length,
-                'template': 'videos.html',
-                'publishedDate': published_date,
-                'thumbnail': entry["picurl"],
-            }
+        results.add(
+            Video(
+                url=video_url,
+                title=entry["titleEsc"],
+                content=entry["site"],
+                length=length,
+                publishedDate=published_date,
+                thumbnail=entry["picurl"],
+            )
         )
 
     return results
