@@ -19,6 +19,7 @@ services:
       - caido-cli
       - --no-renderer-sandbox
       - --no-open
+      - --allow-guests
       - --listen
       - 0.0.0.0:7000
     volumes:
